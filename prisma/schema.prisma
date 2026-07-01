@@ -1,0 +1,147 @@
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+enum Role {
+  ADMIN
+  VENDOR
+  TEACHER
+}
+
+enum OrderStatus {
+  PENDING
+  MEASUREMENT_VERIFIED
+  CUTTING
+  STITCHING
+  QUALITY_CHECK
+  READY
+  DELIVERED
+}
+
+enum MeasurementMode {
+  SIZE
+  MANUAL
+}
+
+model User {
+  id            String          @id @default(uuid())
+  email         String          @unique
+  password      String
+  name          String
+  role          Role            @default(TEACHER)
+  schoolId      String?
+  school        School?         @relation(fields: [schoolId], references: [id], onDelete: Cascade)
+  createdAt     DateTime        @default(now())
+  updatedAt     DateTime        @updatedAt
+  ordersCreated Order[]
+  statusChanges StatusHistory[]
+}
+
+model School {
+  id        String    @id @default(uuid())
+  name      String
+  code      String    @unique // e.g. GVM, LFPS, SVA
+  address   String?
+  phone     String?
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+  users     User[]
+  students  Student[]
+  orders    Order[]
+}
+
+model Student {
+  id              String      @id @default(uuid())
+  studentId       String      @unique // Generated code, e.g. GVM202600001
+  name            String
+  admissionNumber String      @unique
+  class           String
+  section         String
+  gender          String      // e.g. MALE, FEMALE
+  parentName      String
+  phone           String
+  height          Float?      // in cm
+  weight          Float?      // in kg
+  remarks         String?
+  qrCode          String?     // Text/Data content for the QR Code
+  schoolId        String
+  school          School      @relation(fields: [schoolId], references: [id], onDelete: Cascade)
+  createdAt       DateTime    @default(now())
+  updatedAt       DateTime    @updatedAt
+  orderItems      OrderItem[]
+}
+
+model Order {
+  id            String          @id @default(uuid())
+  schoolId      String
+  school        School          @relation(fields: [schoolId], references: [id], onDelete: Cascade)
+  teacherId     String
+  teacher       User            @relation(fields: [teacherId], references: [id], onDelete: Cascade)
+  status        OrderStatus     @default(PENDING)
+  createdAt     DateTime        @default(now())
+  updatedAt     DateTime        @updatedAt
+  orderItems    OrderItem[]
+  statusHistory StatusHistory[]
+}
+
+model OrderItem {
+  id              String          @id @default(uuid())
+  orderId         String
+  order           Order           @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  studentId       String
+  student         Student         @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  uniformType     String          // E.g. HALF_SLEEVE_SHIRT, PANTS, SKIRT, BLAZER, etc.
+  quantity        Int             @default(1)
+  measurementMode MeasurementMode @default(SIZE)
+  size            String?         // E.g. "28", "30", "32"
+  measurementId   String?         @unique
+  measurement     Measurement?    @relation(fields: [measurementId], references: [id], onDelete: Cascade)
+}
+
+model Measurement {
+  id           String     @id @default(uuid())
+  orderItem    OrderItem?
+  // Shirt measurements
+  chest        Float?
+  waist        Float?
+  shoulder     Float?
+  sleeveLength Float?
+  shirtLength  Float?
+  neck         Float?
+  // Pant measurements
+  hip          Float?
+  rise         Float?
+  thigh        Float?
+  knee         Float?
+  bottom       Float?
+  inseam       Float?
+  outseam      Float?
+  pantLength   Float?
+  // Skirt measurements
+  skirtLength  Float?
+  // Blazer measurements
+  blazerLength Float?
+  // Shoes
+  shoeSize     Float?
+  // Notes
+  additionalNotes String?
+  tailorNotes     String?
+  createdAt    DateTime   @default(now())
+  updatedAt    DateTime   @updatedAt
+}
+
+model StatusHistory {
+  id        String      @id @default(uuid())
+  orderId   String
+  order     Order       @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  status    OrderStatus
+  changedById String
+  changedBy User        @relation(fields: [changedById], references: [id], onDelete: Cascade)
+  notes     String?
+  createdAt DateTime    @default(now())
+}
